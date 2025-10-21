@@ -1,25 +1,101 @@
-= MCP Ping Pong server
+= mcp-pingpong
+:toc:
+:toc-placement!:
 
-Supports _only_ streamable HTTP by design, to verify if LLM agents support the new, preferred over HTTP/SSE, protocol.
+A minimal MCP (Model Context Protocol) server that implements *only* the Streamable HTTP protocol.
 
-== TESTING
+toc::[]
 
--------
-1) Build & run
-   go mod tidy
-   go run .
+== Purpose
 
-2) Add to a client that supports Streamable HTTP (examples):
-   - Claude Code / Desktop (remote MCP over HTTP):
-     claude mcp add -t http ping-http http://localhost:8080
+This server exists specifically to verify that LLM agents and MCP clients properly support the *Streamable HTTP* transport protocol introduced in March 2025.
 
-   - LM Studio: Add a remote MCP server pointing to http://localhost:8080/mcp
+=== Supported Protocol
 
-3) Manual request (initialize session)
-   curl -s -X POST http://localhost:8080/mcp -H 'Content-Type: application/json' \
-     -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","clientInfo":{"name":"curl","version":"0"}}}' | jq
+* ✅ *Streamable HTTP* (POST-based messaging)
 
-4) Call the ping tool (example payload – most agents do this for you):
-   curl -s -X POST http://localhost:8080/mcp -H 'Content-Type: application/json' \
-     -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"ping","arguments":{"msg":"hello"}}}' | jq
+=== Explicitly NOT Supported
 
+* ❌ *stdio* transport
+* ❌ *HTTP/SSE* (Server-Sent Events) transport
+
+The server will return `405 Method Not Allowed` for GET requests (used by SSE) to ensure clients use Streamable HTTP exclusively.
+
+== Building
+
+[source,bash]
+----
+make build
+----
+
+This will create a binary with version information from git tags.
+
+== Running
+
+[source,bash]
+----
+./mcp-pingpong
+----
+
+Options:
+
+* `--protocol` - Protocol (default: "http")
+* `--server` - Listen address (default: "localhost")
+* `--port` - Listen port (default: 8081)
+* `--version` - Show version and exit
+
+The server will be available at `http://localhost:8081/mcp` (and also at root `/`).
+
+== MCP Tool
+
+The server provides a single tool:
+
+=== `ping`
+
+A simple ping tool that echoes an optional message and returns a server timestamp.
+
+*Input:*
+
+* `msg` (optional): Message to echo back
+
+*Output:*
+
+* `pong`: The echoed message or "pong" if no message provided
+* `time`: RFC3339 UTC timestamp from the server
+
+== Testing
+
+=== With MCP Clients
+
+Add to a client that supports Streamable HTTP:
+
+* *Claude Code / Desktop* (remote MCP over HTTP):
++
+[source,bash]
+----
+claude mcp add -t http ping-http http://localhost:8081
+----
+
+* *LM Studio*: Add a remote MCP server pointing to `http://localhost:8081/mcp`
+
+=== Manual Testing
+
+. Initialize session:
++
+[source,bash]
+----
+curl -s -X POST http://localhost:8081/mcp -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","clientInfo":{"name":"curl","version":"0"}}}' | jq
+----
+
+. Call the ping tool:
++
+[source,bash]
+----
+curl -s -X POST http://localhost:8081/mcp -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"ping","arguments":{"msg":"hello"}}}' | jq
+----
+
+== License
+
+AGPL v3
