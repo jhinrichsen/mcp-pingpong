@@ -1,0 +1,25 @@
+= MCP Ping Pong server
+
+Supports _only_ streamable HTTP by design, to verify if LLM agents support the new, preferred over HTTP/SSE, protocol.
+
+== TESTING
+
+-------
+1) Build & run
+   go mod tidy
+   go run .
+
+2) Add to a client that supports Streamable HTTP (examples):
+   - Claude Code / Desktop (remote MCP over HTTP):
+     claude mcp add -t http ping-http http://localhost:8080
+
+   - LM Studio: Add a remote MCP server pointing to http://localhost:8080/mcp
+
+3) Manual request (initialize session)
+   curl -s -X POST http://localhost:8080/mcp -H 'Content-Type: application/json' \
+     -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","clientInfo":{"name":"curl","version":"0"}}}' | jq
+
+4) Call the ping tool (example payload – most agents do this for you):
+   curl -s -X POST http://localhost:8080/mcp -H 'Content-Type: application/json' \
+     -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"ping","arguments":{"msg":"hello"}}}' | jq
+
